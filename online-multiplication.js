@@ -11,10 +11,8 @@ if (card) {
   const joinForm = document.querySelector("#online-math-join-form");
   const startButton = document.querySelector("#online-math-start");
   const answerForm = document.querySelector("#online-math-answer-form");
-  const sequenceForm = document.querySelector("#online-math-sequence-form");
-  const actionButtons = document.querySelector("#online-math-actions");
-  const nextButton = document.querySelector("#online-math-next");
   const firebaseVersion = "13.5.1";
+  const gameDuration = 5 * 60 * 1000;
 
   let firebaseSdk;
   let app;
@@ -34,17 +32,7 @@ if (card) {
   let displayTimerId;
   let displayTimerKey = "";
   let lastQuestionKey = "";
-  let lastChallengeKey = "";
-  let lastStealVerdictKey = "";
-  let stealChooserOpen = false;
-
-  const sequenceOrders = [
-    { instruction: "Ordena de menor a mayor.", sequence: "123456789" },
-    { instruction: "Ordena de mayor a menor.", sequence: "987654321" },
-    { instruction: "Primero los impares de menor a mayor y luego los pares de menor a mayor.", sequence: "135792468" },
-    { instruction: "Primero los pares de menor a mayor y luego los impares de menor a mayor.", sequence: "246813579" },
-    { instruction: "Alterna el menor y el mayor disponible, empezando por el menor.", sequence: "192837465" },
-  ];
+  let submittedQuestionKey = "";
 
   function setStatus(message, isError = false) {
     statusMessage.textContent = message;
@@ -112,28 +100,50 @@ if (card) {
     return byte[0] % maxExclusive;
   }
 
-  function randomPasswordChoices() {
-    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*?";
-    const options = new Set();
-    while (options.size < 5) {
-      options.add(Array.from({ length: 14 }, () => alphabet[secureRandomInt(alphabet.length)]).join(""));
-    }
-    return [...options];
-  }
-
   function randomRoomCode() {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     return Array.from({ length: 6 }, () => alphabet[secureRandomInt(alphabet.length)]).join("");
   }
 
+  function shuffleValues(values) {
+    for (let index = values.length - 1; index > 0; index -= 1) {
+      const other = secureRandomInt(index + 1);
+      [values[index], values[other]] = [values[other], values[index]];
+    }
+    return values;
+  }
+
   function randomQuestion(tables) {
     const table = tables[secureRandomInt(tables.length)];
     const multiplier = secureRandomInt(12) + 1;
+    const answer = table * multiplier;
+    const distractors = new Set([
+      answer - table,
+      answer + table,
+      answer - multiplier,
+      answer + multiplier,
+      (table - 1) * multiplier,
+      (table + 1) * multiplier,
+      table * (multiplier - 1),
+      table * (multiplier + 1),
+    ].filter((value) => value >= 1 && value <= 108 && value !== answer));
+    while (distractors.size < 3) {
+      const option = secureRandomInt(108) + 1;
+      if (option !== answer) distractors.add(option);
+    }
+    const choices = shuffleValues([
+      answer,
+      ...shuffleValues([...distractors]).slice(0, 3),
+    ]);
     return {
-      table,
-      multiplier,
-      prompt: `${table} × ${multiplier} = ¿?`,
-      startedAt: Date.now(),
+      answer,
+      question: {
+        table,
+        multiplier,
+        prompt: `${table} × ${multiplier} = ¿?`,
+        choices,
+        startedAt: Date.now(),
+      },
     };
   }
 
@@ -179,21 +189,9 @@ if (card) {
     let sound;
     if (previousState.status === "playing" && nextState.status === "finished") {
       sound = "victory";
-    } else if (previousState.phase === "question" && nextState.phase === "actions") {
-      sound = "correct";
-    } else if (previousState.phase === "question" && nextState.phase === "turn-result") {
-      sound = "incorrect";
-    } else if (previousState.phase === "actions" && nextState.phase === "turn-result") {
-      sound = "correct";
-    } else if (previousState.phase === "steal-verification" && nextState.phase === "challenge") {
-      sound = "steal";
-    } else if (previousState.phase === "steal-verification" && nextState.phase === "turn-result") {
-      sound = "incorrect";
-    } else if (previousState.phase === "challenge" && nextState.phase === "turn-result") {
-      sound = feedback.includes("recuperó") ? "recovered" : "incorrect";
-    } else if (previousState.phase === "challenge" && nextState.phase === "challenge"
-      && previousState.feedback !== nextState.feedback && feedback.includes("no coincide")) {
-      sound = "incorrect";
+    } else if (previousState.phase === "question" && nextState.phase === "question"
+      && previousState.turnIndex !== nextState.turnIndex) {
+      sound = feedback.includes("acertó") ? "correct" : "incorrect";
     }
     if (sound) window.playGameSound(sound);
   }
@@ -206,7 +204,6 @@ if (card) {
 
   async function createRoom(name, tables) {
     const signedInUser = await getSignedInUser();
-    const options = randomPasswordChoices();
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const candidate = randomRoomCode();
       const hostRef = firebaseSdk.ref(database, `rooms/${candidate}/hostUid`);
@@ -221,16 +218,12 @@ if (card) {
         phase: "lobby",
         hostUid,
         tables,
-        passwordOptions: options,
         players: {},
         playerOrder: [],
         turnIndex: -1,
         currentPlayerUid: "",
         currentQuestion: null,
-        basePoints: 0,
         feedback: "Esperando a que se unan los demás jugadores.",
-        pending: null,
-        challenge: null,
         createdAt: Date.now(),
       };
 
@@ -240,7 +233,7 @@ if (card) {
       await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), initialState);
       await firebaseSdk.set(firebaseSdk.ref(database, roomPath(`members/${signedInUser.uid}`)), {
         name,
-        secretReady: false,
+        secretReady: true,
         joinedAt: Date.now(),
       });
       watchRoom();
@@ -295,7 +288,7 @@ if (card) {
       }
       if (!claimedSeatRef) throw new Error("La sala ya tiene 4 jugadores.");
       try {
-        await firebaseSdk.set(memberRef, { name, secretReady: false, joinedAt: Date.now() });
+        await firebaseSdk.set(memberRef, { name, secretReady: true, joinedAt: Date.now() });
       } catch (error) {
         try {
           await firebaseSdk.remove(claimedSeatRef);
@@ -320,9 +313,7 @@ if (card) {
     roomState = null;
     roomMembers = {};
     lastQuestionKey = "";
-    lastChallengeKey = "";
-    lastStealVerdictKey = "";
-    stealChooserOpen = false;
+    submittedQuestionKey = "";
     setup.hidden = true;
     lobby.hidden = false;
     play.hidden = true;
@@ -339,7 +330,6 @@ if (card) {
       playOnlineStateSound(previousState, roomState);
       renderRoom();
       ensureHostTimeout();
-      checkForPrivatePasswordGuess();
       if (isHost && roomState.status === "playing" && !subscriptions.hostActions) {
         const unsubscribeHostActions = firebaseSdk.onChildAdded(
           firebaseSdk.ref(database, roomPath("actions")),
@@ -375,9 +365,8 @@ if (card) {
       players[uid] = {
         name: member.name,
         score: previous.score ?? 0,
-        turns: previous.turns ?? 0,
-        stealUsed: previous.stealUsed ?? false,
-        secretReady: Boolean(member.secretReady),
+        answers: previous.answers ?? 0,
+        correctAnswers: previous.correctAnswers ?? 0,
       };
     });
     const playerOrder = orderedMembers.map(([uid]) => uid);
@@ -392,7 +381,7 @@ if (card) {
       const player = players[uid];
       if (!player) return;
       const item = document.createElement("li");
-      item.textContent = `${player.name} · ${player.secretReady ? "clave elegida" : "eligiendo clave"}`;
+      item.textContent = player.name;
       list.append(item);
     });
   }
@@ -414,54 +403,37 @@ if (card) {
     if (inLobby) {
       const roster = {};
       orderedMembers.forEach(([uid, member]) => {
-        roster[uid] = { name: member.name, secretReady: Boolean(member.secretReady) };
+        roster[uid] = { name: member.name };
       });
       renderPlayerList(document.querySelector("#online-math-player-list"), roster, orderedMembers.map(([uid]) => uid));
-      const ownMember = roomMembers[user?.uid];
-      const secretSetup = document.querySelector("#online-math-secret-setup");
-      secretSetup.hidden = !ownMember || ownMember.secretReady;
-      if (!secretSetup.hidden) renderPasswordChoices(
-        document.querySelector("#online-math-secret-options"),
-        roomState.passwordOptions,
-        "data-online-secret-index",
-      );
-      const readyCount = orderedMembers.filter(([, member]) => member.secretReady).length;
-      document.querySelector("#online-math-lobby-status").textContent = `${orderedMembers.length}/4 jugadores · ${readyCount} claves elegidas. Se necesitan al menos 2 jugadores.`;
+      document.querySelector("#online-math-lobby-status").textContent = `${orderedMembers.length}/4 jugadores. Se necesitan al menos 2 para iniciar.`;
       startButton.hidden = !isHost;
-      startButton.disabled = orderedMembers.length < 2 || readyCount !== orderedMembers.length;
+      startButton.disabled = orderedMembers.length < 2;
       return;
     }
 
     renderOnlineGame(roomState, players, playerOrder);
   }
 
-  function renderPasswordChoices(container, options, dataName) {
-    if (!Array.isArray(options)) return;
+  function renderAnswerChoices(container, question, canAnswer) {
     container.replaceChildren();
-    options.forEach((option, index) => {
+    if (!Array.isArray(question?.choices)) return;
+    question.choices.forEach((answer) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = option;
-      button.setAttribute(dataName, String(index));
+      button.className = "game-option online-math-answer-choice";
+      button.textContent = String(answer);
+      button.dataset.onlineAnswer = String(answer);
+      button.disabled = !canAnswer;
       container.append(button);
     });
   }
 
   function renderOnlineGame(state, players, playerOrder) {
-    const currentPlayer = players[state.currentPlayerUid];
-    const isCurrentPlayer = state.currentPlayerUid === user?.uid;
-    const isVictim = state.challenge?.victimUid === user?.uid;
-    const isPendingVictim = state.pending?.victimUid === user?.uid;
     const questionKey = `${state.turnIndex}:${state.currentQuestion?.startedAt}`;
     if (questionKey !== lastQuestionKey) {
       lastQuestionKey = questionKey;
-      stealChooserOpen = false;
-      document.querySelector("#online-math-answer").value = "";
-    }
-    const challengeKey = `${state.turnIndex}:${state.challenge?.startedAt}`;
-    if (challengeKey !== lastChallengeKey) {
-      lastChallengeKey = challengeKey;
-      document.querySelector("#online-math-sequence-answer").value = "";
+      submittedQuestionKey = "";
     }
 
     const scoreboard = document.querySelector("#online-math-scoreboard");
@@ -470,128 +442,51 @@ if (card) {
       const player = players[uid];
       if (!player) return;
       const item = document.createElement("li");
-      item.textContent = `${player.name}: ${player.score} puntos · ${player.turns}/10`;
-      item.classList.toggle("is-current", uid === state.currentPlayerUid);
+      item.textContent = `${player.name}: ${player.score} puntos · ${player.correctAnswers ?? 0} aciertos`;
       scoreboard.append(item);
     });
 
     const turnText = state.status === "finished"
-      ? "Partida finalizada · 10 preguntas por jugador"
-      : currentPlayer
-        ? `Turno de ${currentPlayer.name} · pregunta ${currentPlayer.turns + (state.phase === "question" ? 1 : 0)} de 10`
-        : "Preparando el siguiente turno…";
+      ? `Partida finalizada · ${state.turnIndex + 1} preguntas`
+      : `Pregunta ${state.turnIndex + 1} · todos pueden responder`;
     document.querySelector("#online-math-turn").textContent = turnText;
     document.querySelector("#online-math-question").textContent = state.currentQuestion?.prompt ?? "";
     document.querySelector("#online-math-feedback").textContent = state.feedback ?? "";
-    document.querySelector("#online-math-answer-form").hidden = state.phase !== "question" || !isCurrentPlayer;
-    document.querySelector("#online-math-actions").hidden = state.phase !== "actions" || !isCurrentPlayer;
-    document.querySelector("#online-math-steal").hidden = state.phase !== "actions" || !isCurrentPlayer || !stealChooserOpen;
-    document.querySelector("#online-math-challenge").hidden = state.phase !== "challenge";
-    const verificationNotice = document.querySelector("#online-math-steal-verification");
-    verificationNotice.hidden = state.phase !== "steal-verification";
-    document.querySelector("#online-math-sequence-form").hidden = state.phase !== "challenge" || !isVictim;
-    document.querySelector("#online-math-next").hidden = state.phase !== "turn-result" || !isHost;
+    answerForm.hidden = state.phase !== "question";
+    renderAnswerChoices(
+      document.querySelector("#online-math-answer-options"),
+      state.currentQuestion,
+      state.phase === "question" && submittedQuestionKey !== questionKey,
+    );
     document.querySelector("#online-math-close").hidden = !isHost;
     document.querySelector("#online-math-exit").hidden = state.status !== "finished" || isHost;
     document.querySelector("#online-math-close").textContent = state.status === "finished" ? "Cerrar sala" : "Cerrar partida";
 
-    if (state.phase === "actions" && isCurrentPlayer) {
-      const player = players[user.uid];
-      const hasTarget = Object.entries(players).some(([uid, target]) => uid !== user.uid && target.score > 1);
-      const stealButton = actionButtons.querySelector("[data-online-action='steal']");
-      stealButton.hidden = Boolean(player.stealUsed) || !hasTarget;
-      if (!stealChooserOpen) {
-        const hint = actionButtons.querySelector("p");
-        hint.textContent = player.stealUsed
-          ? `Tienes ${state.basePoints} puntos disponibles. Ya usaste tu intento de robo.`
-          : `Tienes ${state.basePoints} puntos disponibles.`;
-      }
-      if (stealChooserOpen) {
-        const targetSelect = document.querySelector("#online-math-target");
-        targetSelect.replaceChildren();
-        Object.entries(players).forEach(([uid, playerOption]) => {
-          if (uid === user.uid || playerOption.score < 2) return;
-          const option = document.createElement("option");
-          option.value = uid;
-          option.textContent = `${playerOption.name} (${playerOption.score} puntos)`;
-          targetSelect.append(option);
-        });
-        renderPasswordChoices(document.querySelector("#online-math-guesses"), state.passwordOptions, "data-online-guess-index");
-      }
-    }
-
-    if (state.phase === "steal-verification") {
-      const victim = players[state.pending?.victimUid];
-      const thief = players[state.pending?.thiefUid];
-      verificationNotice.textContent = isPendingVictim
-        ? `¡${victim?.name}, ${thief?.name} intenta adivinar tu clave ficticia! Comprobando en tu dispositivo…`
-        : `Un jugador está intentando robar puntos. Esperando la comprobación privada del dispositivo de ${victim?.name}.`;
-    } else if (state.phase === "challenge") {
-      const victim = players[state.challenge.victimUid];
-      const thief = players[state.challenge.thiefUid];
-      document.querySelector("#online-math-stolen-message").textContent = `¡${victim?.name}, ${thief?.name} te robó ${state.challenge.stolenPoints} puntos! Ordena los números en 10 segundos para recuperarlos.`;
-      document.querySelector("#online-math-sequence-rule").textContent = state.challenge.instruction;
-      document.querySelector("#online-math-shuffled").textContent = state.challenge.shuffled.join(" · ");
-    }
-
     updateOnlineTimer(state);
     const leaveButton = document.querySelector("#online-math-leave");
     leaveButton.hidden = true;
-    if (state.status === "finished") {
-      document.querySelector("#online-math-feedback").textContent = state.feedback;
-      document.querySelector("#online-math-next").hidden = true;
-    }
   }
 
   function updateOnlineTimer(state) {
-    let timerKey = "";
-    if (state.phase === "question" && state.currentQuestion) {
-      timerKey = `question:${state.currentQuestion.startedAt}`;
-    } else if (state.phase === "challenge" && state.challenge) {
-      timerKey = `challenge:${state.challenge.startedAt}`;
-    }
+    const timer = document.querySelector("#online-math-timer");
+    const timerKey = state.status === "playing" && Number.isFinite(state.gameEndsAt)
+      ? `game:${state.gameEndsAt}`
+      : "";
     if (timerKey === displayTimerKey) return;
     stopDisplayTimer();
-    if (!timerKey) return;
+    if (!timerKey) {
+      timer.textContent = state.status === "finished" ? "Tiempo terminado" : "";
+      return;
+    }
     displayTimerKey = timerKey;
-    const startedAt = state.phase === "question" ? state.currentQuestion.startedAt : state.challenge.startedAt;
-    const timer = state.phase === "question"
-      ? document.querySelector("#online-math-timer")
-      : document.querySelector("#online-math-challenge-timer");
-    const isChallenge = state.phase === "challenge";
     const updateTimer = () => {
-      const elapsed = Math.max(0, Date.now() - startedAt);
-      timer.textContent = isChallenge
-        ? `Te quedan ${Math.max(0, (10000 - elapsed) / 1000).toFixed(1).replace(".", ",")} s`
-        : `Tiempo transcurrido: ${(elapsed / 1000).toFixed(1).replace(".", ",")} s`;
+      const remaining = Math.max(0, Math.ceil((state.gameEndsAt - Date.now()) / 1000));
+      const minutes = Math.floor(remaining / 60);
+      const seconds = String(remaining % 60).padStart(2, "0");
+      timer.textContent = `Tiempo restante: ${minutes}:${seconds}`;
     };
     updateTimer();
-    displayTimerId = window.setInterval(updateTimer, 100);
-  }
-
-  async function selectSecret(index) {
-    const privateRef = firebaseSdk.ref(database, roomPath(`private/${user.uid}`));
-    await firebaseSdk.set(privateRef, { secretIndex: index });
-    const memberRef = firebaseSdk.ref(database, roomPath(`members/${user.uid}`));
-    await firebaseSdk.update(memberRef, { secretReady: true });
-    setStatus("Clave ficticia elegida en este dispositivo.");
-  }
-
-  async function checkForPrivatePasswordGuess() {
-    if (!roomState || roomState.phase !== "steal-verification" || roomState.pending?.victimUid !== user?.uid) return;
-    const turnIndex = roomState.turnIndex;
-    const pending = roomState.pending;
-    const verificationKey = `${roomCode}:${turnIndex}:${pending.thiefUid}:${pending.guessIndex}`;
-    if (lastStealVerdictKey === verificationKey) return;
-    lastStealVerdictKey = verificationKey;
-    try {
-      const secretSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath(`private/${user.uid}`)));
-      const secretIndex = secretSnapshot.val()?.secretIndex;
-      await sendAction("steal-verdict", { success: secretIndex === pending.guessIndex }, turnIndex);
-    } catch (error) {
-      lastStealVerdictKey = "";
-      reportError("No se pudo comprobar la clave en este dispositivo", error);
-    }
+    displayTimerId = window.setInterval(updateTimer, 250);
   }
 
   async function sendAction(type, details = {}, turnIndex = roomState?.turnIndex) {
@@ -608,39 +503,75 @@ if (card) {
 
   async function startGame() {
     if (!isHost) return;
+    const stateSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath("state")));
+    const currentState = stateSnapshot.val();
+    if (!currentState || currentState.status !== "lobby") {
+      throw new Error("La partida ya fue iniciada o la sala ya no está disponible.");
+    }
     const membersSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath("members")));
     const members = membersSnapshot.exists() ? membersSnapshot.val() : {};
     const orderedMembers = Object.entries(members)
       .sort(([uidA, memberA], [uidB, memberB]) => (memberA.joinedAt - memberB.joinedAt) || uidA.localeCompare(uidB));
-    if (orderedMembers.length < 2 || orderedMembers.length > 4 || orderedMembers.some(([, member]) => !member.secretReady)) {
-      throw new Error("Se necesitan de 2 a 4 jugadores y todos deben elegir una clave ficticia.");
+    if (orderedMembers.length < 2 || orderedMembers.length > 4) {
+      throw new Error("Se necesitan de 2 a 4 jugadores para iniciar.");
     }
 
     const playerOrder = orderedMembers.map(([uid]) => uid);
     const players = {};
     orderedMembers.forEach(([uid, member]) => {
-      players[uid] = { name: member.name, score: 0, turns: 0, stealUsed: false, secretReady: true };
+      players[uid] = { name: member.name, score: 0, answers: 0, correctAnswers: 0 };
     });
-    const currentQuestion = randomQuestion(roomState.tables);
+    const { question: currentQuestion, answer } = randomQuestion(currentState.tables);
     await firebaseSdk.set(firebaseSdk.ref(database, roomPath("hostState")), {
-      expectedAnswer: currentQuestion.table * currentQuestion.multiplier,
+      expectedAnswer: answer,
       questionStartedAt: currentQuestion.startedAt,
     });
     await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), {
-      ...roomState,
+      ...currentState,
       status: "playing",
       phase: "question",
       players,
       playerOrder,
       turnIndex: 0,
-      currentPlayerUid: playerOrder[0],
+      currentPlayerUid: "",
       currentQuestion,
-      basePoints: 0,
-      feedback: "Responde cuando sea tu turno.",
-      pending: null,
-      challenge: null,
+      gameStartedAt: currentQuestion.startedAt,
+      gameEndsAt: currentQuestion.startedAt + gameDuration,
+      feedback: "¡Comienza! Todos pueden responder cada pregunta.",
     });
     setStatus("Partida iniciada.");
+  }
+
+  function finishTimedGame(state) {
+    const players = state.playerOrder.map((uid) => state.players[uid]).filter(Boolean);
+    if (!players.length) throw new Error("No hay jugadores para calcular el resultado final.");
+    const highestScore = Math.max(...players.map((player) => player.score));
+    const winners = players.filter((player) => player.score === highestScore).map((player) => player.name);
+    state.status = "finished";
+    state.phase = "finished";
+    state.finishedAt = Date.now();
+    state.feedback = winners.length === 1
+      ? `¡Se acabó el tiempo! Ganó ${winners[0]} con ${highestScore} puntos.`
+      : `¡Se acabó el tiempo! Empate entre ${winners.join(", ")} con ${highestScore} puntos.`;
+  }
+
+  async function publishNextQuestion(state, feedback) {
+    const { question, answer } = randomQuestion(state.tables);
+    await firebaseSdk.set(firebaseSdk.ref(database, roomPath("hostState")), {
+      expectedAnswer: answer,
+      questionStartedAt: question.startedAt,
+    });
+    if (Date.now() >= state.gameEndsAt) {
+      finishTimedGame(state);
+      await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
+      return;
+    }
+    state.turnIndex += 1;
+    state.currentPlayerUid = "";
+    state.currentQuestion = question;
+    state.phase = "question";
+    state.feedback = feedback;
+    await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
   }
 
   async function processHostAction(actionId, action) {
@@ -650,211 +581,61 @@ if (card) {
       const stateSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath("state")));
       if (!stateSnapshot.exists()) return;
       const state = stateSnapshot.val();
-      if (state.status !== "playing" || action.turnIndex !== state.turnIndex) return;
-
-      if (action.type === "answer" && state.phase === "question" && action.uid === state.currentPlayerUid) {
-        const secretSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath("hostState")));
-        const expectedAnswer = secretSnapshot.val()?.expectedAnswer;
-        if (!Number.isFinite(expectedAnswer)) throw new Error("No se encontró la respuesta del turno.");
-        const correct = Number(action.answer) === expectedAnswer;
-        const player = state.players[action.uid];
-        player.turns += 1;
-        if (!correct) {
-          state.phase = "turn-result";
-          state.feedback = `La respuesta correcta era ${expectedAnswer}. No se suman puntos en este turno.`;
-        } else {
-          const elapsed = Math.max(0, Date.now() - secretSnapshot.val().questionStartedAt);
-          state.basePoints = elapsed <= 5000 ? 15 : elapsed <= 10000 ? 10 : 5;
-          state.phase = "actions";
-          state.feedback = `¡Correcto! ${player.name} respondió en ${(elapsed / 1000).toFixed(1).replace(".", ",")} s.`;
-        }
+      if (state.status !== "playing") return;
+      if (Date.now() >= state.gameEndsAt) {
+        finishTimedGame(state);
         await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
         return;
       }
+      if (state.phase !== "question" || action.turnIndex !== state.turnIndex || action.type !== "answer") return;
+      const player = state.players[action.uid];
+      const choices = state.currentQuestion?.choices;
+      if (!player || !Number.isInteger(action.answer) || !choices?.includes(action.answer)) return;
 
-      if (["keep", "double", "steal"].includes(action.type) && action.uid !== state.currentPlayerUid) return;
-      if (action.type === "keep" && state.phase === "actions") {
-        const player = state.players[action.uid];
-        player.score += state.basePoints;
-        state.phase = "turn-result";
-        state.feedback = `${player.name} conservó ${state.basePoints} puntos.`;
-        await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
-        return;
+      const secretSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath("hostState")));
+      const hostState = secretSnapshot.val();
+      if (!Number.isFinite(hostState?.expectedAnswer) || !Number.isFinite(hostState?.questionStartedAt)) {
+        throw new Error("No se encontró la respuesta de la pregunta.");
       }
-      if (action.type === "double" && state.phase === "actions") {
-        const player = state.players[action.uid];
-        const points = state.basePoints * 2;
+      const correct = action.answer === hostState.expectedAnswer;
+      player.answers = (player.answers ?? 0) + 1;
+      let feedback;
+      if (correct) {
+        const elapsed = Math.max(0, Date.now() - hostState.questionStartedAt);
+        const points = elapsed <= 5000 ? 15 : elapsed <= 10000 ? 10 : 5;
+        player.correctAnswers = (player.correctAnswers ?? 0) + 1;
         player.score += points;
-        state.phase = "turn-result";
-        state.feedback = `${player.name} duplicó sus puntos y ganó ${points}.`;
-        await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
-        return;
+        feedback = `¡${player.name} acertó y sumó ${points} puntos! La siguiente pregunta ya está lista.`;
+      } else {
+        feedback = `${player.name} respondió otra opción. La correcta era ${hostState.expectedAnswer}; no suma puntos. La siguiente pregunta ya está lista.`;
       }
-      if (action.type === "steal" && state.phase === "actions") {
-        const thief = state.players[action.uid];
-        const victim = state.players[action.targetUid];
-        if (!victim || action.targetUid === action.uid || victim.score < 2 || thief.stealUsed
-          || !Number.isInteger(action.guessIndex) || action.guessIndex < 0 || action.guessIndex > 4) return;
-        thief.stealUsed = true;
-        state.phase = "steal-verification";
-        state.pending = {
-          thiefUid: action.uid,
-          victimUid: action.targetUid,
-          guessIndex: action.guessIndex,
-          startedAt: Date.now(),
-        };
-        state.feedback = `Comprobando la clave ficticia de ${victim.name} en su dispositivo.`;
-        await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
-        return;
-      }
-      if (action.type === "steal-verdict" && state.phase === "steal-verification"
-        && action.uid === state.pending?.victimUid) {
-        if (!action.success) {
-          state.phase = "turn-result";
-          state.feedback = `La clave no era esa. ${state.players[state.pending.thiefUid].name} gastó su único intento de robo y no obtiene puntos.`;
-          state.pending = null;
-          await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
-          return;
-        }
-
-        const victim = state.players[state.pending.victimUid];
-        const thief = state.players[state.pending.thiefUid];
-        const stolenPoints = Math.floor(victim.score / 2);
-        if (stolenPoints < 1) {
-          state.phase = "turn-result";
-          state.feedback = `${victim.name} no tiene puntos suficientes para robar.`;
-          state.pending = null;
-          await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
-          return;
-        }
-        const order = sequenceOrders[secureRandomInt(sequenceOrders.length)];
-        const shuffled = shuffleNumbers();
-        victim.score -= stolenPoints;
-        thief.score += stolenPoints;
-        state.phase = "challenge";
-        state.challenge = {
-          victimUid: state.pending.victimUid,
-          thiefUid: state.pending.thiefUid,
-          stolenPoints,
-          instruction: order.instruction,
-          shuffled,
-          startedAt: Date.now(),
-        };
-        state.pending = null;
-        state.feedback = "";
-        await firebaseSdk.set(firebaseSdk.ref(database, roomPath("hostState")), {
-          expectedAnswer: null,
-          expectedSequence: order.sequence,
-          challengeStartedAt: state.challenge.startedAt,
-        });
-        await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
-        return;
-      }
-      if (action.type === "challenge-answer" && state.phase === "challenge"
-        && action.uid === state.challenge?.victimUid) {
-        const secretSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath("hostState")));
-        const secret = secretSnapshot.val();
-        const inTime = Date.now() - secret.challengeStartedAt <= 10000;
-        const correct = String(action.answer).replace(/\D/g, "") === secret.expectedSequence;
-        if (inTime && correct) {
-          const victim = state.players[state.challenge.victimUid];
-          const thief = state.players[state.challenge.thiefUid];
-          victim.score += state.challenge.stolenPoints;
-          thief.score -= state.challenge.stolenPoints;
-          state.phase = "turn-result";
-          state.feedback = `${victim.name} superó el reto y recuperó ${state.challenge.stolenPoints} puntos.`;
-          state.challenge = null;
-        } else if (!inTime) {
-          finishOnlineChallengeInState(state);
-        } else {
-          state.feedback = "La secuencia no coincide. Puedes intentarlo de nuevo antes de que se acabe el tiempo.";
-        }
-        await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
-      }
+      await publishNextQuestion(state, feedback);
     } finally {
       await firebaseSdk.remove(actionRef);
     }
   }
 
-  function shuffleNumbers() {
-    const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-    for (let index = numbers.length - 1; index > 0; index -= 1) {
-      const other = secureRandomInt(index + 1);
-      [numbers[index], numbers[other]] = [numbers[other], numbers[index]];
-    }
-    return numbers;
-  }
-
-  function finishOnlineChallengeInState(state) {
-    const victim = state.players[state.challenge.victimUid];
-    const thief = state.players[state.challenge.thiefUid];
-    state.phase = "turn-result";
-    state.feedback = `Se acabó el tiempo. ${victim.name} no recupera los puntos; ${thief.name} los conserva.`;
-    state.challenge = null;
-  }
-
   function ensureHostTimeout() {
-    if (!isHost || !roomState) return;
-    let key = "";
-    let deadline = 0;
-    if (roomState.phase === "steal-verification" && roomState.pending) {
-      key = `verify:${roomState.turnIndex}:${roomState.pending.thiefUid}`;
-      deadline = roomState.pending.startedAt + 8000;
-    } else if (roomState.phase === "challenge" && roomState.challenge) {
-      key = `challenge:${roomState.turnIndex}:${roomState.challenge.startedAt}`;
-      deadline = roomState.challenge.startedAt + 10000;
-    }
-    if (key === phaseTimeoutKey) return;
-    stopPhaseTimeout();
-    if (!key) return;
-    phaseTimeoutKey = key;
-    phaseTimeoutId = window.setTimeout(() => {
-      if (roomState?.phase === "steal-verification") {
-        const timedOutState = { ...roomState, phase: "turn-result", pending: null };
-        timedOutState.feedback = "No se pudo comprobar la clave a tiempo. No se roban puntos.";
-        firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), timedOutState)
-          .catch((error) => reportError("No se pudo cerrar el intento de robo", error));
-      } else if (roomState?.phase === "challenge") {
-        const timedOutState = { ...roomState };
-        finishOnlineChallengeInState(timedOutState);
-        firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), timedOutState)
-          .catch((error) => reportError("No se pudo finalizar el reto de secuencia", error));
-      }
-    }, Math.max(0, deadline - Date.now()));
-  }
-
-  async function advanceTurn() {
-    if (!isHost || roomState?.phase !== "turn-result") return;
-    const state = (await firebaseSdk.get(firebaseSdk.ref(database, roomPath("state")))).val();
-    if (!state || state.phase !== "turn-result") return;
-    if (state.playerOrder.every((uid) => state.players[uid].turns >= 10)) {
-      const highest = Math.max(...state.playerOrder.map((uid) => state.players[uid].score));
-      const winners = state.playerOrder.filter((uid) => state.players[uid].score === highest).map((uid) => state.players[uid].name);
-      state.status = "finished";
-      state.phase = "finished";
-      state.feedback = winners.length === 1
-        ? `¡Ganó ${winners[0]} con ${highest} puntos!`
-        : `Empate entre ${winners.join(", ")} con ${highest} puntos.`;
-      await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
+    if (!isHost || roomState?.status !== "playing" || !Number.isFinite(roomState.gameEndsAt)) {
+      stopPhaseTimeout();
       return;
     }
-
-    const nextTurnIndex = state.turnIndex + 1;
-    const currentPlayerUid = state.playerOrder[nextTurnIndex % state.playerOrder.length];
-    const currentQuestion = randomQuestion(state.tables);
-    await firebaseSdk.set(firebaseSdk.ref(database, roomPath("hostState")), {
-      expectedAnswer: currentQuestion.table * currentQuestion.multiplier,
-      questionStartedAt: currentQuestion.startedAt,
-    });
-    state.turnIndex = nextTurnIndex;
-    state.currentPlayerUid = currentPlayerUid;
-    state.currentQuestion = currentQuestion;
-    state.basePoints = 0;
-    state.phase = "question";
-    state.pending = null;
-    state.challenge = null;
-    state.feedback = `Turno de ${state.players[currentPlayerUid].name}.`;
-    await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
+    const deadline = roomState.gameEndsAt;
+    const key = `game:${deadline}`;
+    if (key === phaseTimeoutKey) return;
+    stopPhaseTimeout();
+    phaseTimeoutKey = key;
+    phaseTimeoutId = window.setTimeout(() => {
+      actionQueue = actionQueue
+        .then(async () => {
+          const stateSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath("state")));
+          const state = stateSnapshot.val();
+          if (!state || state.status !== "playing" || state.gameEndsAt !== deadline || Date.now() < deadline) return;
+          finishTimedGame(state);
+          await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
+        })
+        .catch((error) => reportError("No se pudo finalizar la partida", error));
+    }, Math.max(0, deadline - Date.now()));
   }
 
   async function closeRoom() {
@@ -912,71 +693,34 @@ if (card) {
     }
   });
 
-  document.querySelector("#online-math-secret-options").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-online-secret-index]");
-    if (!button) return;
-    selectSecret(Number(button.getAttribute("data-online-secret-index")))
-      .catch((error) => reportError("No se pudo guardar la clave privada de este dispositivo", error));
-  });
-
   startButton.addEventListener("click", () => {
-    startGame().catch((error) => reportError("No se pudo iniciar la partida", error));
+    startButton.disabled = true;
+    startGame()
+      .catch((error) => reportError("No se pudo iniciar la partida", error))
+      .finally(() => {
+        if (roomState?.status === "lobby") {
+          startButton.disabled = Object.keys(roomMembers).length < 2;
+        }
+      });
   });
 
-  answerForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const answerInput = document.querySelector("#online-math-answer");
-    if (!answerInput.value.trim()) {
-      document.querySelector("#online-math-feedback").textContent = "Escribe el resultado.";
-      answerInput.focus();
-      return;
-    }
-    sendAction("answer", { answer: answerInput.value.trim() })
-      .then(() => { answerForm.hidden = true; })
-      .catch((error) => reportError("No se pudo enviar la respuesta", error));
-  });
-
-  actionButtons.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-online-action]");
-    if (!button) return;
-    const action = button.dataset.onlineAction;
-    if (action === "steal") {
-      stealChooserOpen = true;
-      document.querySelector("#online-math-steal").hidden = false;
-      const player = roomState?.players?.[user?.uid];
-      if (player?.stealUsed) {
-        setStatus("Ya usaste tu único intento de robo.");
-        return;
-      }
-      return;
-    }
-    sendAction(action)
-      .catch((error) => reportError("No se pudo enviar la acción", error));
-  });
-
-  document.querySelector("#online-math-guesses").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-online-guess-index]");
-    if (!button) return;
-    const targetUid = document.querySelector("#online-math-target").value;
-    sendAction("steal", {
-      targetUid,
-      guessIndex: Number(button.getAttribute("data-online-guess-index")),
-    }).catch((error) => reportError("No se pudo hacer el intento de robo", error));
-  });
-
-  sequenceForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const answer = document.querySelector("#online-math-sequence-answer").value.trim();
-    if (!answer) {
-      document.querySelector("#online-math-feedback").textContent = "Escribe la secuencia ordenada.";
-      return;
-    }
-    sendAction("challenge-answer", { answer })
-      .catch((error) => reportError("No se pudo enviar la secuencia", error));
-  });
-
-  nextButton.addEventListener("click", () => {
-    advanceTurn().catch((error) => reportError("No se pudo avanzar el turno", error));
+  answerForm.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-online-answer]");
+    if (!button || button.disabled || roomState?.phase !== "question") return;
+    const questionKey = `${roomState.turnIndex}:${roomState.currentQuestion?.startedAt}`;
+    if (submittedQuestionKey === questionKey) return;
+    const answer = Number(button.dataset.onlineAnswer);
+    if (!Number.isInteger(answer)) return;
+    submittedQuestionKey = questionKey;
+    answerForm.querySelectorAll("button").forEach((choice) => { choice.disabled = true; });
+    sendAction("answer", { answer }, roomState.turnIndex)
+      .catch((error) => {
+        if (submittedQuestionKey === questionKey) {
+          submittedQuestionKey = "";
+          answerForm.querySelectorAll("button").forEach((choice) => { choice.disabled = false; });
+        }
+        reportError("No se pudo enviar la respuesta", error);
+      });
   });
   document.querySelector("#online-math-leave").addEventListener("click", () => {
     leaveLobby().catch((error) => reportError("No se pudo salir de la sala", error));
