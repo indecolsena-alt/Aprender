@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f3">
+    <meta name="description" content="Juega y practica temas escolares según tu grado y asignatura.">
+    <title>Juegos por grado — aprende</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+    <script type="module" src="online-multiplication.js"></script>
+  </head>
+  <body data-page="games">
+    <header class="site-header">
+      <a class="brand" id="brand-home-link" href="index.html#inicio" aria-label="aprende, inicio">
+        <span class="brand-mark" aria-hidden="true">a</span>
+        <span>aprende<span class="brand-period">.</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <a id="explore-nav-link" href="index.html#explorar">Explorar</a>
+        <a id="content-nav-link" href="contenido.html">Contenido</a>
+        <a id="games-nav-link" href="juegos.html">Jugar</a>
+        <a id="videos-nav-link" href="index.html#videos">Videos</a>
+      </nav>
+      <a class="header-cta" id="header-cta-link" href="index.html#elige-grado">Elegir grado <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main>
+      <section class="page-required section-wrap" id="page-selection-required" hidden>
+        <span class="eyebrow">EMPECEMOS POR TU CURSO</span>
+        <h1>Elige grado y asignatura</h1>
+        <p>Selecciona primero tu grado y la materia en Explorar para abrir los juegos correspondientes.</p>
+        <a class="button button-primary" id="required-selection-link" href="index.html#elige-grado">Elegir grado y asignatura <span aria-hidden="true">→</span></a>
+      </section>
+
+      <section class="games-section" id="reto" hidden>
+        <div class="section-wrap">
+          <a class="games-back-link" id="page-selection-link" href="index.html#explorar">← Cambiar grado o asignatura</a>
+          <div class="games-heading">
+            <div>
+              <span class="eyebrow eyebrow-light"><span class="eyebrow-dot"></span> APRENDE JUGANDO</span>
+              <h2>Juegos de <span id="games-subject">la asignatura</span></h2>
+              <p>Grado <span id="games-grade">—</span> · Los juegos locales guardan el avance aquí; las salas sincronizan la partida.</p>
+            </div>
+            <div class="games-heading-tools">
+              <button class="sound-toggle" id="sound-toggle" type="button" aria-label="Desactivar sonidos" aria-pressed="true">
+                <span class="sound-toggle-icon" aria-hidden="true">🔊</span>
+                <span id="sound-toggle-label">Sonido activado</span>
+              </button>
+              <div class="games-score">
+                <span aria-hidden="true">✦</span>
+                <span class="progress-copy"><strong id="score-display" aria-live="polite">0 puntos</strong><small id="progress-detail">0 respuestas correctas</small></span>
+              </div>
+            </div>
+          </div>
+          <p class="progress-storage-note" id="progress-storage-note" role="status">El progreso habitual se guarda en este dispositivo. Las salas en línea comparten apodos y puntajes en Firebase hasta que el anfitrión las cierre.</p>
+          <div class="game-picker" id="game-picker">
+            <button class="game-choice" type="button" data-game-mode="quiz">
+              <span class="game-choice-icon" aria-hidden="true">🧠</span>
+              <span class="game-choice-copy"><strong>Quiz relámpago</strong><small>Responde preguntas del tema de tu grado.</small></span>
+              <span class="game-choice-arrow" aria-hidden="true">Jugar →</span>
+            </button>
+            <button class="game-choice" type="button" data-game-mode="word">
+              <span class="game-choice-icon" aria-hidden="true">🔎</span>
+              <span class="game-choice-copy"><strong>Adivina la palabra</strong><small>Usa las pistas y descubre un concepto.</small></span>
+              <span class="game-choice-arrow" aria-hidden="true">Jugar →</span>
+            </button>
+            <button class="game-choice" type="button" data-game-mode="mission">
+              <span class="game-choice-icon" aria-hidden="true">🛡️</span>
+              <span class="game-choice-copy"><strong>Misión segura</strong><small>Resuelve un caso de ciberseguridad ética.</small></span>
+              <span class="game-choice-arrow" aria-hidden="true">Jugar →</span>
+            </button>
+            <button class="game-choice" id="multiplication-game-choice" type="button" data-game-mode="multiplication">
+              <span class="game-choice-icon" aria-hidden="true">✖</span>
+              <span class="game-choice-copy"><strong>Tablas en un dispositivo</strong><small>Practiquen por turnos en el mismo equipo.</small></span>
+              <span class="game-choice-arrow" aria-hidden="true">Jugar →</span>
+            </button>
+            <button class="game-choice" id="online-multiplication-choice" type="button" data-game-mode="online-multiplication">
+              <span class="game-choice-icon" aria-hidden="true">🌐</span>
+              <span class="game-choice-copy"><strong>Tablas por internet</strong><small>Jueguen desde dispositivos distintos con un código de sala.</small></span>
+              <span class="game-choice-arrow" aria-hidden="true">Jugar →</span>
+            </button>
+          </div>
+          <div class="active-game" id="active-game" hidden>
+            <div class="active-game-actions">
+              <button class="back-to-games" id="back-to-games" type="button">← Volver a los juegos</button>
+              <button class="exit-game" id="exit-game" type="button">Salir del juego</button>
+            </div>
+            <div class="games-grid active-game-grid">
+              <article class="game-card" id="quiz-card" hidden>
+                <div class="game-card-top"><span class="game-type">01 · RETO</span><span class="game-icon" aria-hidden="true">🧠</span></div>
+                <h3 id="quiz-game-title">Quiz del tema</h3>
+                <p class="game-description" id="quiz-question" aria-live="polite"></p>
+                <div id="quiz-content"></div>
+                <p class="game-feedback" id="quiz-feedback" role="status" aria-live="polite">¡Tú puedes!</p>
+                <button class="game-next" id="quiz-next" type="button" hidden>Otra pregunta →</button>
+              </article>
+
+              <article class="game-card" id="math-topic-card" hidden>
+                <div class="game-card-top"><span class="game-type" id="math-topic-type">RETO POR TEMA</span><span class="game-icon" id="math-topic-icon" aria-hidden="true">🧮</span></div>
+                <h3 id="math-topic-title">Reto de Matemáticas</h3>
+                <p class="game-description" id="math-topic-description"></p>
+                <p class="game-question" id="math-topic-question" aria-live="polite"></p>
+                <div class="game-options" id="math-topic-options" hidden></div>
+                <form class="game-answer-form" id="math-topic-form">
+                  <label class="visually-hidden" for="math-topic-answer">Escribe tu respuesta</label>
+                  <input id="math-topic-answer" type="text" inputmode="decimal" placeholder="Tu respuesta" autocomplete="off">
+                  <button type="submit">Comprobar</button>
+                </form>
+                <p class="game-feedback" id="math-topic-feedback" role="status" aria-live="polite">¡Tú puedes!</p>
+                <button class="game-next" id="math-topic-next" type="button" hidden>Otro reto de este tema →</button>
+              </article>
+
+              <article class="game-card" id="multiplication-card" hidden>
+                <div class="game-card-top"><span class="game-type">04 · TABLAS MULTIJUGADOR</span><span class="game-icon" aria-hidden="true">✖</span></div>
+                <h3>Reto de tablas</h3>
+                <p class="game-description">Elijan una o varias tablas y compitan por turnos. Hasta 4 jugadores, con 10 turnos por persona. Por cada acierto: 15 puntos en 5 s o menos, 10 hasta 10 s y 5 después de 10 s.</p>
+                <p class="mission-notice">Tras acertar, conserva o duplica tus puntos, o intenta robar la mitad de los de otra persona: cada jugador tiene un solo intento de robo por partida y, al intentarlo, renuncia a los puntos de esa respuesta. Si te roban, tienes 10 segundos para ordenar una secuencia y recuperar los puntos. Usen solo claves ficticias; nombres, claves y puntuaciones no se guardan.</p>
+
+                <section class="math-multiplier-setup" id="math-multiplier-setup">
+                  <form id="math-multiplier-setup-form">
+                    <fieldset class="math-table-picker">
+                      <legend>Elijan las tablas para practicar</legend>
+                      <div class="math-table-options">
+                        <label><input type="checkbox" name="math-table" value="1"> 1</label>
+                        <label><input type="checkbox" name="math-table" value="2"> 2</label>
+                        <label><input type="checkbox" name="math-table" value="3"> 3</label>
+                        <label><input type="checkbox" name="math-table" value="4"> 4</label>
+                        <label><input type="checkbox" name="math-table" value="5"> 5</label>
+                        <label><input type="checkbox" name="math-table" value="6"> 6</label>
+                        <label><input type="checkbox" name="math-table" value="7"> 7</label>
+                        <label><input type="checkbox" name="math-table" value="8"> 8</label>
+                        <label><input type="checkbox" name="math-table" value="9"> 9</label>
+                      </div>
+                    </fieldset>
+                    <label class="math-player-count-label" for="math-player-count">Cantidad de jugadores</label>
+                    <select id="math-player-count">
+                      <option value="1">1 jugador</option>
+                      <option value="2" selected>2 jugadores</option>
+                      <option value="3">3 jugadores</option>
+                      <option value="4">4 jugadores</option>
+                    </select>
+                    <div class="math-player-name-fields" id="math-player-name-fields"></div>
+                    <p class="game-feedback" id="math-setup-feedback" role="status" aria-live="polite"></p>
+                    <button class="math-action-button" type="submit">Continuar →</button>
+                  </form>
+                </section>
+
+                <section id="math-secret-setup" hidden>
+                  <p class="mission-notice">Turno privado: solo <strong id="math-secret-player"></strong> debe ver estas opciones. Elijan una clave distinta si quieren para cada participante.</p>
+                  <p class="game-description">Escoge una de las 5 claves ficticias. Al elegirla, desaparecerá de la pantalla.</p>
+                  <div class="math-secret-options" id="math-secret-options"></div>
+                </section>
+
+                <section id="math-multiplier-play" hidden>
+                  <div id="math-turn-ui">
+                    <ol class="math-player-scoreboard" id="math-player-scoreboard" aria-label="Puntuaciones de la partida"></ol>
+                    <p class="math-current-player" id="math-current-player" aria-live="polite"></p>
+                    <p class="math-timer" id="math-timer" aria-live="off">Tiempo: 0,0 s</p>
+                    <p class="game-question" id="math-multiplier-question"></p>
+                    <form class="game-answer-form" id="math-multiplier-answer-form">
+                      <label class="visually-hidden" for="math-multiplier-answer">Escribe el resultado</label>
+                      <input id="math-multiplier-answer" type="text" inputmode="numeric" placeholder="Tu respuesta" autocomplete="off">
+                      <button type="submit">Comprobar</button>
+                    </form>
+                    <p class="game-feedback" id="math-multiplier-feedback" role="status" aria-live="polite">¡Tú puedes!</p>
+                    <div class="math-multiplier-actions" id="math-multiplier-actions" hidden>
+                      <p>Elige una acción para esta respuesta:</p>
+                      <button class="math-action-button" type="button" data-multiplier-action="keep">Conservar los puntos</button>
+                      <button class="math-action-button" type="button" data-multiplier-action="double">Duplicar los puntos</button>
+                      <button class="math-action-button" type="button" data-multiplier-action="steal">Intentar robar puntos</button>
+                    </div>
+                    <div class="math-steal-panel" id="math-steal-panel" hidden>
+                      <label for="math-steal-target">Elige a quién retar</label>
+                      <select id="math-steal-target"></select>
+                      <p>Intenta adivinar cuál de las 5 claves ficticias eligió. Si aciertas, robas la mitad de sus puntos (redondeada hacia abajo).</p>
+                      <div class="math-secret-options" id="math-password-guesses"></div>
+                    </div>
+                    <button class="game-next" id="math-multiplier-next" type="button" hidden>Siguiente turno →</button>
+                  </div>
+                  <section class="math-sequence-challenge" id="math-sequence-challenge" hidden>
+                    <p class="mission-notice" id="math-steal-message" role="status" aria-live="polite"></p>
+                    <p class="game-question" id="math-sequence-rule"></p>
+                    <p class="math-sequence-label">Números mezclados:</p>
+                    <p class="math-sequence-numbers" id="math-shuffled-numbers"></p>
+                    <p class="math-timer" id="math-sequence-timer">Te quedan 10,0 s</p>
+                    <form class="game-answer-form" id="math-sequence-form">
+                      <label class="visually-hidden" for="math-sequence-answer">Escribe la secuencia ordenada</label>
+                      <input id="math-sequence-answer" type="text" inputmode="numeric" maxlength="25" placeholder="Escribe la secuencia" autocomplete="off">
+                      <button type="submit">Comprobar</button>
+                    </form>
+                    <p class="game-feedback" id="math-sequence-feedback" role="status" aria-live="polite"></p>
+                    <button class="math-action-button" id="math-sequence-continue" type="button" hidden>Continuar la partida →</button>
+                  </section>
+                </section>
+              </article>
+
+              <article class="game-card" id="online-multiplication-card" hidden>
+                <div class="game-card-top"><span class="game-type">05 · SALA EN LÍNEA</span><span class="game-icon" aria-hidden="true">🌐</span></div>
+                <h3>Tablas desde cada dispositivo</h3>
+                <p class="game-description">Una persona crea la sala y comparte el código. El anfitrión debe mantener esta página abierta durante la partida.</p>
+                <p class="mission-notice">Usen apodos, no nombres completos ni contraseñas reales. La clave ficticia privada, los apodos y puntajes se guardan en Firebase hasta que el anfitrión cierre la sala.</p>
+                <p class="game-feedback" id="online-math-status" role="status" aria-live="polite">Conectando con Firebase…</p>
+
+                <section id="online-math-setup">
+                  <form id="online-math-create-form" class="online-math-form">
+                    <h4>Crear sala</h4>
+                    <label for="online-math-create-name">Tu apodo</label>
+                    <input id="online-math-create-name" type="text" maxlength="20" autocomplete="nickname" required>
+                    <fieldset class="math-table-picker">
+                      <legend>Tablas para esta sala</legend>
+                      <div class="math-table-options">
+                        <label><input type="checkbox" name="online-math-table" value="1"> 1</label>
+                        <label><input type="checkbox" name="online-math-table" value="2"> 2</label>
+                        <label><input type="checkbox" name="online-math-table" value="3"> 3</label>
+                        <label><input type="checkbox" name="online-math-table" value="4"> 4</label>
+                        <label><input type="checkbox" name="online-math-table" value="5"> 5</label>
+                        <label><input type="checkbox" name="online-math-table" value="6"> 6</label>
+                        <label><input type="checkbox" name="online-math-table" value="7"> 7</label>
+                        <label><input type="checkbox" name="online-math-table" value="8"> 8</label>
+                        <label><input type="checkbox" name="online-math-table" value="9"> 9</label>
+                      </div>
+                    </fieldset>
+                    <button class="math-action-button" type="submit">Crear sala →</button>
+                  </form>
+                  <form id="online-math-join-form" class="online-math-form">
+                    <h4>Unirse a una sala</h4>
+                    <label for="online-math-join-name">Tu apodo</label>
+                    <input id="online-math-join-name" type="text" maxlength="20" autocomplete="nickname" required>
+                    <label for="online-math-room-code-input">Código de sala</label>
+                    <input id="online-math-room-code-input" type="text" maxlength="6" autocapitalize="characters" autocomplete="off" required>
+                    <button class="math-action-button" type="submit">Unirme →</button>
+                  </form>
+                </section>
+
+                <section id="online-math-lobby" hidden>
+                  <p class="mission-notice">Código para compartir: <strong class="online-math-code" id="online-math-room-code"></strong></p>
+                  <p class="game-description" id="online-math-lobby-status"></p>
+                  <ol class="math-player-scoreboard" id="online-math-player-list" aria-label="Jugadores en la sala"></ol>
+                  <div id="online-math-secret-setup" hidden>
+                    <p class="game-description">Elige una clave ficticia en este dispositivo. No la compartas; solo se usa para comprobar intentos de robo.</p>
+                    <div class="math-secret-options" id="online-math-secret-options"></div>
+                  </div>
+                  <button class="math-action-button" id="online-math-start" type="button" hidden>Iniciar partida →</button>
+                  <button class="game-next" id="online-math-leave" type="button">Salir de la sala</button>
+                </section>
+
+                <section id="online-math-play" hidden>
+                  <ol class="math-player-scoreboard" id="online-math-scoreboard" aria-label="Puntuaciones de la sala"></ol>
+                  <p class="math-current-player" id="online-math-turn"></p>
+                  <p class="math-timer" id="online-math-timer" aria-live="off"></p>
+                  <p class="game-question" id="online-math-question"></p>
+                  <form class="game-answer-form" id="online-math-answer-form">
+                    <label class="visually-hidden" for="online-math-answer">Escribe el resultado</label>
+                    <input id="online-math-answer" type="text" inputmode="numeric" placeholder="Tu respuesta" autocomplete="off">
+                    <button type="submit">Comprobar</button>
+                  </form>
+                  <p class="game-feedback" id="online-math-feedback" role="status" aria-live="polite"></p>
+                  <div class="math-multiplier-actions" id="online-math-actions" hidden>
+                    <p>Elige una acción:</p>
+                    <button class="math-action-button" type="button" data-online-action="keep">Conservar los puntos</button>
+                    <button class="math-action-button" type="button" data-online-action="double">Duplicar los puntos</button>
+                    <button class="math-action-button" type="button" data-online-action="steal">Intentar robar puntos</button>
+                  </div>
+                  <div class="math-steal-panel" id="online-math-steal" hidden>
+                    <label for="online-math-target">Elige a quién retar</label>
+                    <select id="online-math-target"></select>
+                    <div class="math-secret-options" id="online-math-guesses"></div>
+                  </div>
+                  <p class="mission-notice" id="online-math-steal-verification" role="status" aria-live="polite" hidden></p>
+                  <section class="math-sequence-challenge" id="online-math-challenge" hidden>
+                    <p class="mission-notice" id="online-math-stolen-message" role="status" aria-live="polite"></p>
+                    <p class="game-question" id="online-math-sequence-rule"></p>
+                    <p class="math-sequence-label">Números mezclados:</p>
+                    <p class="math-sequence-numbers" id="online-math-shuffled"></p>
+                    <p class="math-timer" id="online-math-challenge-timer"></p>
+                    <form class="game-answer-form" id="online-math-sequence-form">
+                      <label class="visually-hidden" for="online-math-sequence-answer">Escribe la secuencia ordenada</label>
+                      <input id="online-math-sequence-answer" type="text" inputmode="numeric" maxlength="25" placeholder="Escribe la secuencia" autocomplete="off">
+                      <button type="submit">Comprobar</button>
+                    </form>
+                  </section>
+                  <button class="game-next" id="online-math-next" type="button" hidden>Siguiente turno →</button>
+                  <button class="game-next" id="online-math-close" type="button">Cerrar sala</button>
+                  <button class="game-next" id="online-math-exit" type="button" hidden>Salir de la sala</button>
+                </section>
+              </article>
+
+              <article class="game-card" id="word-card" hidden>
+                <div class="game-card-top"><span class="game-type">02 · PALABRAS</span><span class="game-icon" aria-hidden="true">🔎</span></div>
+                <h3>Adivina la palabra</h3>
+                <p class="game-description" id="word-clue"></p>
+                <div class="word-mask" id="word-mask" aria-label="Palabra oculta"></div>
+                <form class="game-answer-form" id="word-form">
+                  <label class="visually-hidden" for="word-input">Escribe la palabra</label>
+                  <input id="word-input" type="text" placeholder="¿Qué palabra es?" autocomplete="off">
+                  <button type="submit">Probar</button>
+                </form>
+                <p class="game-feedback" id="word-feedback" role="status" aria-live="polite">Tienes 3 intentos.</p>
+                <button class="game-next" id="word-next" type="button" hidden>Siguiente palabra →</button>
+              </article>
+
+              <article class="game-card mission-card" id="mission-card" hidden>
+                <div class="game-card-top"><span class="game-type">03 · MISIÓN SEGURA</span><span class="game-icon" aria-hidden="true">🛡️</span></div>
+                <h3>Agente de ciberseguridad</h3>
+                <p class="mission-notice">Simulación ficticia: no escribas contraseñas reales ni datos personales.</p>
+                <p class="game-description" id="mission-question"></p>
+                <div class="game-options" id="mission-options"></div>
+                <p class="game-feedback" id="mission-feedback" role="status" aria-live="polite">Elige la opción más segura.</p>
+                <button class="game-next" id="mission-next" type="button" hidden>Otra misión →</button>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand footer-brand" id="footer-home-link" href="index.html#inicio"><span class="brand-mark" aria-hidden="true">a</span><span>aprende<span class="brand-period">.</span></span></a>
+      <p>Hecho para mentes curiosas. Un día a la vez.</p>
+      <a id="footer-top-link" href="index.html#inicio">Volver arriba ↑</a>
+    </footer>
+  </body>
+</html>

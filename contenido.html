@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f3">
+    <meta name="description" content="Estudia explicaciones paso a paso, ejemplos, consejos y prácticas interactivas por grado y asignatura.">
+    <title>Contenido por grado — aprende</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body data-page="content">
+    <header class="site-header">
+      <a class="brand" id="brand-home-link" href="index.html#inicio" aria-label="aprende, inicio">
+        <span class="brand-mark" aria-hidden="true">a</span>
+        <span>aprende<span class="brand-period">.</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <a id="explore-nav-link" href="index.html#explorar">Explorar</a>
+        <a id="content-nav-link" href="contenido.html">Contenido</a>
+        <a id="games-nav-link" href="juegos.html">Jugar</a>
+        <a id="videos-nav-link" href="index.html#videos">Videos</a>
+      </nav>
+      <a class="header-cta" id="header-cta-link" href="index.html#elige-grado">Elegir grado <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main>
+      <section class="page-required section-wrap" id="page-selection-required" hidden>
+        <span class="eyebrow">EMPECEMOS POR TU CURSO</span>
+        <h1>Elige grado y asignatura</h1>
+        <p>Selecciona primero tu grado y la materia en Explorar para ver el contenido que corresponde a tu curso.</p>
+        <a class="button button-primary" id="required-selection-link" href="index.html#elige-grado">Elegir grado y asignatura <span aria-hidden="true">→</span></a>
+      </section>
+
+      <section class="content-section" id="contenido" aria-labelledby="content-heading" hidden>
+        <div class="section-wrap">
+          <a class="page-back-link" id="page-selection-link" href="index.html#explorar">← Cambiar grado o asignatura</a>
+          <div class="content-heading">
+            <div>
+              <span class="eyebrow">APRENDE PASO A PASO</span>
+              <h2 id="content-heading">Contenido de <span id="content-subject">la asignatura</span></h2>
+              <p id="content-grade">Elige un grado y una materia para comenzar.</p>
+            </div>
+            <span class="content-heading-icon" aria-hidden="true">✎</span>
+          </div>
+          <p class="content-intro" id="content-intro">Estudia la explicación, sigue los pasos, revisa el ejemplo y los consejos; luego prueba lo aprendido.</p>
+          <div class="content-unit-list" id="content-unit-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand footer-brand" id="footer-home-link" href="index.html#inicio"><span class="brand-mark" aria-hidden="true">a</span><span>aprende<span class="brand-period">.</span></span></a>
+      <p>Hecho para mentes curiosas. Un día a la vez.</p>
+      <a id="footer-top-link" href="index.html#inicio">Volver arriba ↑</a>
+    </footer>
+  </body>
+</html>

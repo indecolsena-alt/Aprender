@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f3">
+    <meta name="description" content="Aprende a tu ritmo con lecciones y retos interactivos para los grados 1.º a 11.º en Colombia.">
+    <title>aprende — aprender puede ser una aventura</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body data-page="home">
+    <header class="site-header">
+      <a class="brand" id="brand-home-link" href="#inicio" aria-label="aprende, inicio">
+        <span class="brand-mark" aria-hidden="true">a</span>
+        <span>aprende<span class="brand-period">.</span></span>
+      </a>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <a id="explore-nav-link" href="#explorar">Explorar</a>
+        <a id="content-nav-link" href="#elige-grado">Contenido</a>
+        <a id="games-nav-link" href="#elige-grado">Jugar</a>
+        <a id="videos-nav-link" href="#videos">Videos</a>
+      </nav>
+      <a class="header-cta" id="header-cta-link" href="#explorar">¡Vamos a aprender! <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main>
+      <section class="hero section-wrap" id="inicio">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="eyebrow-dot"></span> UN LUGAR PARA DESCUBRIR</span>
+          <h1>Aprender puede<br>ser una <span class="highlight">aventura.</span></h1>
+          <p class="hero-description">Explora ideas, practica jugando y descubre todo lo que eres capaz de aprender. A tu ritmo, desde primaria hasta bachillerato.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#explorar">Explorar materias <span aria-hidden="true">→</span></a>
+            <a class="text-link" id="game-hero-link" href="#elige-grado"><span class="play-icon" aria-hidden="true">▶</span><span id="game-cta-label">Elige grado y materia</span></a>
+          </div>
+          <div class="hero-proof">
+            <div class="avatar-stack" aria-hidden="true"><span>🧑🏽‍🎓</span><span>👩🏻‍🎓</span><span>👨🏾‍🎓</span></div>
+            <p><strong>Curiosidad sin límites</strong><br>Un paso a la vez, todos los días.</p>
+          </div>
+        </div>
+        <div class="hero-art" aria-label="Ilustración de cuadernos y lápices">
+          <div class="art-orbit orbit-one"></div>
+          <div class="art-orbit orbit-two"></div>
+          <span class="floating-note note-star" aria-hidden="true">✳</span>
+          <span class="floating-note note-plus" aria-hidden="true">＋</span>
+          <span class="floating-note note-spark" aria-hidden="true">✦</span>
+          <div class="study-card">
+            <div class="study-card-top"><span>IDEA DEL DÍA</span><span class="tiny-spark">✦</span></div>
+            <div class="book-illustration" aria-hidden="true">
+              <div class="book book-back"></div>
+              <div class="book book-front"><span>¡Hola,<br>curiosidad!</span><i></i></div>
+              <div class="pencil"></div>
+            </div>
+            <p>Las grandes preguntas<br>comienzan con un <strong>¿por qué?</strong></p>
+            <div class="card-progress"><span></span></div>
+            <div class="study-card-footer"><span>Tu próxima aventura</span><span>01 / 04</span></div>
+          </div>
+          <div class="floating-pill pill-math"><span>✳</span> ¡Cada intento cuenta!</div>
+          <div class="floating-pill pill-flower" aria-hidden="true">✿</div>
+        </div>
+      </section>
+
+      <section class="level-strip section-wrap" id="elige-grado" aria-label="Elige tu grado">
+        <div>
+          <span class="level-label">TU CAMINO, TU RITMO</span>
+          <h2>Elige tu grado</h2>
+          <p class="grade-range">Primaria 1.º–5.º · Secundaria 6.º–9.º · Media 10.º–11.º</p>
+        </div>
+        <div class="level-options grade-options" id="grade-options" role="group" aria-label="Selecciona un grado escolar"></div>
+        <p class="grade-note">Guía general: cada colegio puede organizar sus materias y temas según su plan de estudios.</p>
+      </section>
+
+      <section class="explore-section section-wrap" id="explorar">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">UN MUNDO DE IDEAS</span>
+            <h2>¿Qué te gustaría <span class="highlight">explorar?</span></h2>
+          </div>
+          <p id="subject-selection-prompt" tabindex="-1">Elige un grado para ver las materias.</p>
+        </div>
+        <div class="subject-grid" id="subject-grid" aria-live="polite" hidden></div>
+        <p class="subject-note" id="subject-note" hidden></p>
+        <div class="lesson-panel" id="lesson-panel" hidden>
+          <div class="lesson-heading">
+            <div>
+              <span class="eyebrow">PARA EMPEZAR</span>
+              <h3 id="lesson-title">Pequeñas lecciones, grandes descubrimientos</h3>
+            </div>
+            <span class="lesson-spark" aria-hidden="true">✳</span>
+          </div>
+          <div class="lesson-list" id="lesson-list"></div>
+        </div>
+        <a class="content-cta" id="content-cta-link" href="#contenido" hidden>Ver contenido y ejemplos <span aria-hidden="true">→</span></a>
+      </section>
+
+      <section class="video-section section-wrap" id="videos">
+        <div class="video-intro">
+          <span class="eyebrow">APRENDE VIENDO</span>
+          <h2>Una idea también<br>puede <span class="highlight">encenderse.</span></h2>
+          <p>Los enlaces abren búsquedas externas de YouTube, no una lista de videos revisados. Explora los resultados con un adulto o docente.</p>
+          <a class="text-link video-link" id="all-videos-link" href="https://www.youtube.com/results?search_query=videos+educativos+para+primaria" target="_blank" rel="noopener noreferrer">Descubrir videos educativos <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="video-grid" id="video-grid"></div>
+      </section>
+
+      <section class="closing-banner section-wrap">
+        <div class="closing-decoration" aria-hidden="true">✳</div>
+        <div><span class="eyebrow eyebrow-light">LO IMPORTANTE ES EMPEZAR</span><h2>Hoy puedes aprender algo nuevo.</h2></div>
+        <a class="button button-light" href="#explorar">Encuentra tu próxima idea <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand footer-brand" id="footer-home-link" href="#inicio"><span class="brand-mark" aria-hidden="true">a</span><span>aprende<span class="brand-period">.</span></span></a>
+      <p>Hecho para mentes curiosas. Un día a la vez.</p>
+      <a id="footer-top-link" href="#inicio">Volver arriba ↑</a>
+    </footer>
+  </body>
+</html>
