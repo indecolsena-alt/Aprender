@@ -199,7 +199,7 @@
                 <div class="game-card-top"><span class="game-type">05 · SALA EN LÍNEA</span><span class="game-icon" aria-hidden="true">🌐</span></div>
                 <h3>Tablas desde cada dispositivo</h3>
                 <p class="game-description">Una persona crea la sala y comparte el código. El anfitrión debe mantener esta página abierta durante la partida.</p>
-                <p class="mission-notice">Hasta 4 jugadores responden a la vez. La partida dura 5 minutos; la primera respuesta cierra cada pregunta, sea correcta o no. Si aciertas, sumas 15, 10 o 5 puntos según tu rapidez.</p>
+                <p class="mission-notice">Hasta 4 jugadores responden a la vez. La partida dura 5 minutos; la primera respuesta cierra cada pregunta. Si aciertas, ganas puntos según tu rapidez y eliges 1 de 3 recompensas sorpresa.</p>
                 <p class="game-feedback" id="online-math-status" role="status" aria-live="polite">Conectando con Firebase…</p>
 
                 <section id="online-math-setup">
@@ -237,6 +237,10 @@
                   <p class="mission-notice">Código para compartir: <strong class="online-math-code" id="online-math-room-code"></strong></p>
                   <p class="game-description" id="online-math-lobby-status"></p>
                   <ol class="math-player-scoreboard" id="online-math-player-list" aria-label="Jugadores en la sala"></ol>
+                  <div id="online-math-secret-setup" hidden>
+                    <p class="game-description">Elige una clave ficticia de este dispositivo. Otro jugador puede intentar adivinarla con Hack.</p>
+                    <div class="math-secret-options" id="online-math-secret-options"></div>
+                  </div>
                   <button class="math-action-button" id="online-math-start" type="button" hidden>Iniciar partida →</button>
                   <button class="game-next" id="online-math-leave" type="button">Salir de la sala</button>
                 </section>
@@ -250,6 +254,30 @@
                     <div class="online-math-answer-options" id="online-math-answer-options"></div>
                   </div>
                   <p class="game-feedback" id="online-math-feedback" role="status" aria-live="polite"></p>
+                  <section class="online-math-reward" id="online-math-reward" hidden>
+                    <p class="game-description" id="online-math-reward-message"></p>
+                    <div class="online-math-reward-options" id="online-math-reward-options"></div>
+                  </section>
+                  <div class="math-steal-panel" id="online-math-hack" hidden>
+                    <p id="online-math-hack-message"></p>
+                    <label for="online-math-target">Elige a quién hacer Hack</label>
+                    <select id="online-math-target"></select>
+                    <div class="math-secret-options" id="online-math-guesses"></div>
+                  </div>
+                  <p class="mission-notice" id="online-math-hack-status" role="status" aria-live="polite" hidden></p>
+                  <p class="mission-notice" id="online-math-steal-verification" role="status" aria-live="polite" hidden></p>
+                  <section class="math-sequence-challenge" id="online-math-challenge" hidden>
+                    <p class="mission-notice" id="online-math-stolen-message" role="status" aria-live="polite"></p>
+                    <p class="game-question" id="online-math-sequence-rule"></p>
+                    <p class="math-sequence-label">Números mezclados:</p>
+                    <p class="math-sequence-numbers" id="online-math-shuffled"></p>
+                    <p class="math-timer" id="online-math-challenge-timer"></p>
+                    <form class="game-answer-form" id="online-math-sequence-form">
+                      <label class="visually-hidden" for="online-math-sequence-answer">Escribe la secuencia ordenada</label>
+                      <input id="online-math-sequence-answer" type="text" inputmode="numeric" maxlength="25" placeholder="Escribe la secuencia" autocomplete="off">
+                      <button type="submit">Comprobar</button>
+                    </form>
+                  </section>
                   <button class="game-next" id="online-math-close" type="button">Cerrar sala</button>
                   <button class="game-next" id="online-math-exit" type="button" hidden>Salir de la sala</button>
                 </section>

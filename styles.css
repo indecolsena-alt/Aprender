@@ -243,6 +243,11 @@ h1 { margin: 19px 0 18px; font-size: clamp(46px, 5.5vw, 67px); line-height: 1.06
 .game-option.is-selected-wrong { border-color: #e8b3a7; background: #fff0eb; color: #a75240; }
 .online-math-answer-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block: 10px; }
 .online-math-answer-choice { min-height: 44px; text-align: center; font-weight: 700; }
+.online-math-reward { margin-top: 12px; padding: 11px; border: 1px solid #dbe8d8; border-radius: 8px; background: #f6faf4; }
+.online-math-reward .game-description { margin: 0 0 10px; }
+.online-math-reward-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+.online-math-reward-options button { min-height: 42px; }
+.online-math-reward-options button:disabled { cursor: default; opacity: .6; }
 .game-answer-form { display: flex; gap: 7px; }
 .game-answer-form input { width: 0; min-width: 0; flex: 1; height: 42px; padding: 0 10px; border: 1px solid #e2e8e0; border-radius: 6px; background: #fbfcf8; font-size: 13px; }
 .game-answer-form input::placeholder { color: #a3ada6; }
