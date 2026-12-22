@@ -21,6 +21,7 @@ if (card) {
   let auth;
   let database;
   let user;
+  let authPersistenceReady = false;
   let roomCode = "";
   let roomState;
   let roomMembers = {};
@@ -51,7 +52,8 @@ if (card) {
   }
 
   function reportError(action, error) {
-    setStatus(`${action}: ${error.message || "ocurrió un error de conexión."}`, true);
+    const errorCode = error?.code ? ` [${error.code}]` : "";
+    setStatus(`${action}${errorCode}: ${error.message || "ocurrió un error de conexión."}`, true);
     console.error(`Aprende: ${action}.`, error);
   }
 
@@ -83,13 +85,22 @@ if (card) {
       const appName = "aprende-online-math";
       app = firebaseSdk.getApps().find((existingApp) => existingApp.name === appName)
         ?? firebaseSdk.initializeApp(firebaseConfig, appName);
-      auth = firebaseSdk.getAuth(app);
-      await firebaseSdk.setPersistence(auth, firebaseSdk.browserLocalPersistence);
-      if (!auth.currentUser) await firebaseSdk.signInAnonymously(auth);
-      user = auth.currentUser;
-      database = firebaseSdk.getDatabase(app);
     }
-    if (!user) user = auth.currentUser;
+    auth = firebaseSdk.getAuth(app);
+    database = firebaseSdk.getDatabase(app);
+    if (!authPersistenceReady) {
+      await firebaseSdk.setPersistence(auth, firebaseSdk.browserLocalPersistence);
+      authPersistenceReady = true;
+    }
+    await auth.authStateReady();
+    user = auth.currentUser;
+    if (!user) {
+      const credential = await firebaseSdk.signInAnonymously(auth);
+      user = credential.user;
+    }
+    if (!user) {
+      throw new Error("Firebase Auth no devolvió un usuario. Confirma que el proveedor Anónimo esté habilitado.");
+    }
   }
 
   function secureRandomInt(maxExclusive) {
