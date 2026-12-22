@@ -474,18 +474,18 @@ if (card) {
     });
   }
 
-  function renderRewardChoices(container, options, canChoose) {
+  function renderRewardChoices(container, count, canChoose) {
     container.replaceChildren();
-    if (!Array.isArray(options)) return;
-    options.forEach((option) => {
+    for (let index = 0; index < count; index += 1) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "math-action-button";
-      button.textContent = option.label;
-      button.dataset.onlineReward = option.id;
+      button.className = "math-action-button online-math-reward-card";
+      button.textContent = "?";
+      button.dataset.onlineRewardSlot = String(index);
+      button.setAttribute("aria-label", `Elegir recompensa oculta ${index + 1}`);
       button.disabled = !canChoose;
       container.append(button);
-    });
+    }
   }
 
   function renderRoom() {
@@ -587,11 +587,11 @@ if (card) {
     if (state.phase === "reward") {
       const ownsReward = state.rewardPlayerUid === user?.uid;
       document.querySelector("#online-math-reward-message").textContent = ownsReward
-        ? `¡Correcto! Elige una recompensa. Tus ${state.pendingReward.basePoints} puntos por rapidez se aplicarán junto con ella.`
+        ? `¡Correcto! Elige una de las 3 cartas cerradas. Tus ${state.pendingReward.basePoints} puntos por rapidez se aplicarán y después verás qué recompensa salió.`
         : `${rewardPlayer?.name ?? "El jugador"} acertó. Esperando que elija una recompensa.`;
       renderRewardChoices(
         document.querySelector("#online-math-reward-options"),
-        state.rewardOptions,
+        3,
         ownsReward,
       );
     }
@@ -847,10 +847,14 @@ if (card) {
         const elapsed = Math.max(0, Date.now() - hostState.questionStartedAt);
         const basePoints = elapsed <= 5000 ? 15 : elapsed <= 10000 ? 10 : 5;
         player.correctAnswers = (player.correctAnswers ?? 0) + 1;
+        const hiddenRewards = randomRewardChoices(state.players, action.uid);
+        await firebaseSdk.update(firebaseSdk.ref(database, roomPath("hostState")), {
+          rewardOptions: hiddenRewards,
+        });
         state.phase = "reward";
         state.rewardPlayerUid = action.uid;
         state.pendingReward = { basePoints, startedAt: Date.now() };
-        state.rewardOptions = randomRewardChoices(state.players, action.uid);
+        delete state.rewardOptions;
         state.feedback = `¡${player.name} acertó! Elige una de las tres recompensas.`;
         await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
         return;
@@ -858,10 +862,17 @@ if (card) {
 
       if (state.phase === "reward" && action.type === "reward") {
         if (action.uid !== state.rewardPlayerUid) return;
-        const reward = state.rewardOptions?.find((option) => option.id === action.rewardId);
+        const hostSnapshot = await firebaseSdk.get(firebaseSdk.ref(database, roomPath("hostState")));
+        const hiddenRewards = hostSnapshot.val()?.rewardOptions;
+        if (!Array.isArray(hiddenRewards) || !Number.isInteger(action.slotIndex)
+          || action.slotIndex < 0 || action.slotIndex >= hiddenRewards.length) return;
+        const reward = hiddenRewards[action.slotIndex];
         const player = state.players[action.uid];
         const basePoints = state.pendingReward?.basePoints;
         if (!reward || !player || !Number.isFinite(basePoints)) return;
+        await firebaseSdk.update(firebaseSdk.ref(database, roomPath("hostState")), {
+          rewardOptions: null,
+        });
 
         if (reward.id === "hack") {
           player.score += basePoints;
@@ -869,7 +880,7 @@ if (card) {
           state.phase = "hack-target";
           state.hackThiefUid = action.uid;
           state.hackStartedAt = Date.now();
-          state.feedback = `Sumaste ${basePoints} puntos. Elige un rival e intenta adivinar su clave ficticia.`;
+          state.feedback = `${player.name} sacó ${reward.label} y sumó ${basePoints} puntos. Elige un rival para intentar Hack.`;
           await firebaseSdk.set(firebaseSdk.ref(database, roomPath("state")), state);
           return;
         }
@@ -880,7 +891,7 @@ if (card) {
               : reward.id === "quintuple" ? basePoints * 5
                 : basePoints;
         player.score += points;
-        await publishNextQuestion(state, `${player.name} recibió ${points} puntos con su recompensa.`);
+        await publishNextQuestion(state, `${player.name} sacó ${reward.label} y sumó ${points} puntos.`);
         return;
       }
 
@@ -999,6 +1010,9 @@ if (card) {
             const player = state.players[state.rewardPlayerUid];
             const basePoints = state.pendingReward?.basePoints ?? 0;
             if (player) player.score += basePoints;
+            await firebaseSdk.update(firebaseSdk.ref(database, roomPath("hostState")), {
+              rewardOptions: null,
+            });
             await publishNextQuestion(
               state,
               `${player?.name ?? "El jugador"} no eligió a tiempo y recibió solo sus ${basePoints} puntos base.`,
@@ -1116,12 +1130,14 @@ if (card) {
       });
   });
   document.querySelector("#online-math-reward-options").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-online-reward]");
+    const button = event.target.closest("[data-online-reward-slot]");
     if (!button || button.disabled || roomState?.phase !== "reward") return;
     document.querySelectorAll("#online-math-reward-options button").forEach((choice) => {
       choice.disabled = true;
     });
-    sendAction("reward", { rewardId: button.dataset.onlineReward }, roomState.turnIndex)
+    sendAction("reward", {
+      slotIndex: Number(button.dataset.onlineRewardSlot),
+    }, roomState.turnIndex)
       .catch((error) => {
         if (roomState?.phase === "reward") {
           document.querySelectorAll("#online-math-reward-options button").forEach((choice) => {
